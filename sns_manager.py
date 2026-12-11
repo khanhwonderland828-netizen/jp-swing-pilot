@@ -4,6 +4,7 @@ X (旧Twitter) ＆ Threads 向け投稿文の自動生成と、公式APIによ�
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -168,16 +169,27 @@ def post_to_threads(text: str, env: dict[str, str], public_image_url: str = "") 
 
         creation_id = d1["id"]
 
-        # 2. 公開（Publish）
-        r2 = requests.post(
-            f"{base}/threads_publish",
-            data={"creation_id": creation_id, "access_token": token},
-            timeout=20,
-        )
-        d2 = r2.json()
-        if r2.status_code == 200 and "id" in d2:
-            return {"ok": True, "id": d2["id"]}
-        return {"ok": False, "error": f"Threads公開エラー ({r2.status_code}): {d2}"}
+        # 2. 公開（Publish）：Meta側でコンテナ準備が整うまで待機＆最大4回自動リトライ
+        wait_schedule = [4, 5, 8, 10]
+        last_status = 0
+        last_data: Any = {}
+        for wait_sec in wait_schedule:
+            time.sleep(wait_sec)
+            r2 = requests.post(
+                f"{base}/threads_publish",
+                data={"creation_id": creation_id, "access_token": token},
+                timeout=20,
+            )
+            d2 = r2.json()
+            if r2.status_code == 200 and "id" in d2:
+                return {"ok": True, "id": d2["id"]}
+            last_status = r2.status_code
+            last_data = d2
+            # Media Not Found / 処理中エラー以外は即終了
+            err_code = d2.get("error", {}).get("code")
+            if err_code not in (24, 2, 1):
+                break
+        return {"ok": False, "error": f"Threads公開エラー ({last_status}): {last_data}"}
     except Exception as e:
         return {"ok": False, "error": f"Threads投稿通信エラー: {e}"}
 

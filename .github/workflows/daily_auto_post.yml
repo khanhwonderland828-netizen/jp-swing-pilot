@@ -1,0 +1,57 @@
+name: JP Swing Pilot Daily Auto Post
+
+on:
+  schedule:
+    # 平日（月〜金）日本時間 16:30（UTC 07:30）に自動実行
+    - cron: '30 7 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '同じ市場データ日でも強制投稿する (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  auto-scan-and-post:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Tokyo
+      THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+      THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+      X_API_KEY: ${{ secrets.X_API_KEY }}
+      X_API_SECRET: ${{ secrets.X_API_SECRET }}
+      X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+      X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run daily auto scan and post
+        run: |
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            python daily_auto_scan.py --budget 50000 --auto-post --force
+          else
+            python daily_auto_scan.py --budget 50000 --auto-post
+          fi
+
+      - name: Save auto post state & log (holiday duplicate guard)
+        run: |
+          git config user.name "JP Swing Pilot Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/auto_state.json data/auto_log.txt || true
+          git diff --staged --quiet || git commit -m "chore: update auto post state"
+          git push || true

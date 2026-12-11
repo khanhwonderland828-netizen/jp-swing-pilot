@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from app import DATA_DIR, OUTPUT_DIR, execute_full_scan, load_env_dict, save_env_dict
+from shorts_generator import generate_shorts_video
 from sns_manager import (
     get_api_status,
     post_to_threads,
@@ -21,6 +22,7 @@ from sns_manager import (
     refresh_threads_token,
     send_discord_notification,
 )
+from youtube_uploader import upload_video_to_youtube
 
 AUTO_STATE_PATH = DATA_DIR / "auto_state.json"
 AUTO_LOG_PATH = DATA_DIR / "auto_log.txt"
@@ -151,11 +153,30 @@ def main() -> None:
             else:
                 log_line(f"X自動投稿エラー: {x_res.get('error')}")
 
+        if status["youtube_ready"] and len(stocks) >= 3:
+            log_line("YouTube Shorts（BGM付き縦型動画）を自動生成中...")
+            sh_res = generate_shorts_video(result, output_dir=OUTPUT_DIR, voice_gender="female", with_bgm=True)
+            if sh_res.get("ok"):
+                log_line(f"動画生成完了: {sh_res['video_file']} ({sh_res['duration_sec']}秒) -> YouTubeへアップロード中...")
+                yt_res = upload_video_to_youtube(
+                    video_path=OUTPUT_DIR / sh_res["video_file"],
+                    title=sh_res["title"],
+                    description=sh_res["description"],
+                    env=env,
+                )
+                if yt_res.get("ok"):
+                    log_line(f"YouTube自動アップロード成功！ ({yt_res.get('url')} / 公開状態: {yt_res.get('privacy_status')})")
+                    posted_any = True
+                else:
+                    log_line(f"YouTubeアップロードエラー: {yt_res.get('error')}")
+            else:
+                log_line(f"YouTube動画生成エラー: {sh_res.get('error')}")
+
         if posted_any:
             state["last_posted_scan_date"] = scan_date
             state["last_posted_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             save_auto_state(state)
-        elif not status["threads_ready"] and not status["x_ready"]:
+        elif not status["threads_ready"] and not status["x_ready"] and not status["youtube_ready"]:
             log_line("自動投稿対象のSNS APIが未設定のため投稿をスキップしました。")
 
 

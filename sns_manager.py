@@ -80,10 +80,15 @@ def get_api_status(env: dict[str, str]) -> dict[str, bool]:
         for k in ("THREADS_USER_ID", "THREADS_ACCESS_TOKEN")
     )
     discord_ready = bool(env.get("DISCORD_WEBHOOK_URL", "").strip())
+    youtube_ready = all(
+        bool(env.get(k, "").strip())
+        for k in ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN")
+    )
     return {
         "x_ready": x_ready,
         "threads_ready": threads_ready,
         "discord_ready": discord_ready,
+        "youtube_ready": youtube_ready,
     }
 
 

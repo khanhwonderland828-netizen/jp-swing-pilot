@@ -18,6 +18,8 @@ from flask import Flask, jsonify, render_template, request, send_from_directory
 
 from analyzer import load_scan_cache, save_scan_cache, scan_market
 from chart_generator import generate_sns_summary_card, generate_stock_chart
+from shorts_generator import generate_shorts_video
+from youtube_uploader import build_youtube_auth_url, exchange_youtube_code, upload_video_to_youtube
 from sns_manager import (
     exchange_threads_token,
     generate_sns_drafts,
@@ -57,6 +59,10 @@ def load_env_dict() -> dict[str, str]:
         "THREADS_USER_ID",
         "THREADS_ACCESS_TOKEN",
         "DISCORD_WEBHOOK_URL",
+        "YOUTUBE_CLIENT_ID",
+        "YOUTUBE_CLIENT_SECRET",
+        "YOUTUBE_REFRESH_TOKEN",
+        "YOUTUBE_PRIVACY_STATUS",
     ):
         if k not in values and os.environ.get(k):
             values[k] = os.environ[k]
@@ -174,6 +180,100 @@ def api_scan():
     return jsonify({"ok": True, "scan": data})
 
 
+@app.route("/api/generate_shorts", methods=["POST"])
+def api_generate_shorts():
+    """最新スキャン結果から30秒の縦型YouTube Shorts動画（MP4）を自動生成する。"""
+    cache = load_scan_cache(CACHE_PATH)
+    if not cache or not cache.get("stocks"):
+        return jsonify({"ok": False, "error": "先に「今すぐ自動スキャン」を実行してください。"})
+    body = request.get_json(silent=True) or {}
+    voice = str(body.get("voice", "female"))
+    with_bgm = bool(body.get("with_bgm", True))
+    res = generate_shorts_video(cache, output_dir=OUTPUT_DIR, voice_gender=voice, with_bgm=with_bgm)
+    if res.get("ok"):
+        cache["shorts"] = {
+            "video_file": res["video_file"],
+            "duration_sec": res["duration_sec"],
+            "title": res["title"],
+            "description": res["description"],
+        }
+        save_scan_cache(cache, CACHE_PATH)
+    return jsonify(res)
+
+
+@app.route("/api/upload_youtube", methods=["POST"])
+def api_upload_youtube():
+    """生成済みのShorts動画を1ボタンでYouTubeへアップロードする。"""
+    body = request.get_json(silent=True) or {}
+    cache = load_scan_cache(CACHE_PATH) or {}
+    shorts = cache.get("shorts") or {}
+    video_file = str(body.get("video_file") or shorts.get("video_file") or "").strip()
+    title = str(body.get("title") or shorts.get("title") or "日本株スイングTOP3 #Shorts").strip()
+    description = str(body.get("description") or shorts.get("description") or "").strip()
+    if not video_file:
+        return jsonify({"ok": False, "error": "先にショート動画を生成してください。"})
+
+    env = load_env_dict()
+    res = upload_video_to_youtube(
+        video_path=OUTPUT_DIR / video_file,
+        title=title,
+        description=description,
+        env=env,
+    )
+    return jsonify(res)
+
+
+@app.route("/api/youtube/auth_url", methods=["POST"])
+def api_youtube_auth_url():
+    """Client ID / Secretを保存し、Googleログイン認証URLを返す。"""
+    body = request.get_json(silent=True) or {}
+    client_id = str(body.get("client_id", "")).strip()
+    client_secret = str(body.get("client_secret", "")).strip()
+    if not client_id or not client_secret:
+        return jsonify({"ok": False, "error": "YouTube Client ID と Client Secret を両方入力してください。"})
+    save_env_dict({"YOUTUBE_CLIENT_ID": client_id, "YOUTUBE_CLIENT_SECRET": client_secret})
+    redirect_uri = f"{request.url_root.rstrip('/')}/api/youtube/callback"
+    url = build_youtube_auth_url(client_id, redirect_uri)
+    return jsonify({"ok": True, "auth_url": url, "redirect_uri": redirect_uri})
+
+
+@app.route("/api/youtube/callback", methods=["GET"])
+def api_youtube_callback():
+    """Google OAuthからのリダイレクトを受け取り、Refresh Tokenを自動取得して保存する。"""
+    err = request.args.get("error")
+    if err:
+        return f"<h2>認証がキャンセルされました: {err}</h2><p>このタブを閉じてコックピットに戻ってください。</p>", 400
+    code = request.args.get("code", "")
+    if not code:
+        return "<h2>認証コードが見つかりません。</h2>", 400
+
+    env = load_env_dict()
+    redirect_uri = f"{request.url_root.rstrip('/')}/api/youtube/callback"
+    res = exchange_youtube_code(
+        code=code,
+        client_id=env.get("YOUTUBE_CLIENT_ID", ""),
+        client_secret=env.get("YOUTUBE_CLIENT_SECRET", ""),
+        redirect_uri=redirect_uri,
+    )
+    if not res.get("ok"):
+        return f"<h2>YouTube連携エラー</h2><pre>{res.get('error')}</pre>", 400
+
+    refresh_token = res["refresh_token"]
+    save_env_dict({"YOUTUBE_REFRESH_TOKEN": refresh_token})
+    return f"""
+    <!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>YouTube連携完了</title>
+    <style>body{{font-family:Meiryo,sans-serif;background:#0b1020;color:#f1f5f9;padding:40px;max-width:720px;margin:auto;}}
+    code{{display:block;background:#131b2e;border:1px solid #38bdf8;padding:14px;border-radius:8px;word-break:break-all;color:#7dd3fc;margin:12px 0;}}
+    a{{color:#34d399;font-weight:bold;}}</style></head><body>
+    <h1>✅ YouTube連携が完了しました！</h1>
+    <p>永続的な <strong>YOUTUBE_REFRESH_TOKEN</strong> をローカルの <code>.env</code> に自動保存しました。</p>
+    <p>GitHub Actions（完全クラウド）でも使う場合は、下の値を GitHub Secrets の <code>YOUTUBE_REFRESH_TOKEN</code> にコピペしてください：</p>
+    <code>{refresh_token}</code>
+    <p><a href="/">← コックピット画面に戻る</a></p>
+    </body></html>
+    """
+
+
 @app.route("/api/post_sns", methods=["POST"])
 def api_post_sns():
     """承認ボタン1発で X / Threads / 両方 に実投稿する。"""
@@ -237,6 +337,9 @@ def api_settings():
                     "THREADS_USER_ID": env.get("THREADS_USER_ID", ""),
                     "THREADS_ACCESS_TOKEN": env.get("THREADS_ACCESS_TOKEN", ""),
                     "DISCORD_WEBHOOK_URL": env.get("DISCORD_WEBHOOK_URL", ""),
+                    "YOUTUBE_CLIENT_ID": env.get("YOUTUBE_CLIENT_ID", ""),
+                    "YOUTUBE_CLIENT_SECRET": env.get("YOUTUBE_CLIENT_SECRET", ""),
+                    "YOUTUBE_REFRESH_TOKEN": env.get("YOUTUBE_REFRESH_TOKEN", ""),
                 },
                 "api_status": get_api_status(env),
                 "watchlist": load_watchlist(),

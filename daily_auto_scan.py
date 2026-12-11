@@ -116,6 +116,14 @@ def main() -> None:
             f"{s['price']}円 ({s['order_method']} {s['rec_shares']}株 / 約{s['est_cost']:,}円)"
         )
 
+    # 公開Webサイト（docs/index.html）を最新日本株データで自動更新
+    try:
+        from site_generator import build_public_site
+        build_public_site()
+        log_line("公開Webサイト(docs/index.html)を最新データで更新しました。")
+    except Exception as e:
+        log_line(f"Webサイト更新スキップ: {e}")
+
     env = load_env_dict()
     env = maybe_refresh_threads_token(env, state)
     status = get_api_status(env)

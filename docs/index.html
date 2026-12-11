@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5万円株ラボ｜日本株スイング＆米国市況 自動分析サイト</title>
+  <meta name="description" content="予算5万円から始める日本株スイング注目銘柄と毎朝の米国株・ドル円・ビットコイン市況をPythonで毎日自動集計・公開中。" />
+  <!-- Google AdSense導入時は affiliates.json の adsense_client_id を設定 -->
+  <style>
+    :root {
+      --bg: #080d1a;
+      --panel: #111a2e;
+      --panel2: #17233d;
+      --border: #253457;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --green: #34d399;
+      --red: #fb7185;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .pr-bar {
+      background: #0d1527;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 5px 12px;
+    }
+    header {
+      background: linear-gradient(135deg, #0c1730 0%, #172a54 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 28px 20px;
+      text-align: center;
+    }
+    header h1 { margin: 0 0 8px; font-size: clamp(22px, 4vw, 32px); }
+    header p { margin: 0 auto 16px; max-width: 720px; color: #cbd5e1; font-size: 14px; }
+    .social-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .social-btn {
+      display: inline-block;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .social-btn:hover { background: rgba(56, 189, 248, 0.25); }
+    main { max-width: 1180px; margin: 0 auto; padding: 22px 16px 60px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 22px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .panel-head h2 { margin: 0; font-size: 19px; }
+    .muted { color: var(--muted); font-size: 12.5px; }
+    .pos { color: var(--green); font-weight: 700; }
+    .neg { color: var(--red); font-weight: 700; }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .mini-card {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .mini-name { font-size: 12px; color: var(--muted); }
+    .mini-price { font-size: 18px; font-weight: 800; margin: 2px 0; }
+    .mini-price .unit { font-size: 11px; color: var(--muted); margin-left: 2px; }
+    .mini-chg { font-size: 13px; }
+    .tech-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tech-pill {
+      background: #0c1426;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12.5px;
+    }
+
+    .summary-wrap { margin-bottom: 18px; }
+    .summary-img { width: 100%; border-radius: 12px; border: 1px solid var(--border); display: block; }
+
+    .picks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .pick-card {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .pick-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+    .pick-head h3 { margin: 4px 0; font-size: 18px; }
+    .rank-badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 12px;
+      color: #080d1a;
+      background: var(--gold);
+    }
+    .rank-2 { background: #cbd5e1; }
+    .rank-3 { background: #f59e0b; }
+    .sig-pill {
+      display: inline-block;
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .sig-pill-sm {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+    }
+    .score-big { font-size: 26px; font-weight: 900; color: var(--green); }
+    .score-big span { font-size: 12px; color: var(--muted); }
+    .pick-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0c1426;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12.5px;
+      margin-bottom: 12px;
+    }
+    .pick-metrics span { display: block; font-size: 11px; color: var(--muted); }
+    .chart-img { width: 100%; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 10px; display: block; }
+    .reason-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: #cbd5e1; }
+
+    .aff-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .aff-card {
+      background: linear-gradient(180deg, #16223e 0%, #10192e 100%);
+      border: 1px solid #2c4170;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+    }
+    .aff-badge {
+      align-self: flex-start;
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .aff-card h3 { margin: 0 0 8px; font-size: 16px; }
+    .aff-card p { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; flex: 1; }
+    .cta-btn {
+      display: block;
+      text-align: center;
+      text-decoration: none;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      font-weight: 700;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+    }
+    .cta-btn:hover { filter: brightness(1.1); }
+    .cta-sub { background: linear-gradient(135deg, #10b981, #059669); }
+
+    .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .filter-bar input {
+      flex: 1;
+      min-width: 200px;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: #fff;
+      font-size: 13px;
+    }
+    .filter-bar button {
+      background: var(--panel2);
+      color: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .filter-bar button.active { border-color: var(--accent); color: var(--accent); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-size: 12px; }
+    .score-cell { font-weight: 800; color: var(--accent); }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 24px 16px 40px;
+      border-top: 1px solid var(--border);
+      max-width: 960px;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="pr-bar">※本ページにはプロモーション（PR・アフィリエイトリンク）が含まれます。</div>
+  <header>
+    <h1>🚀 5万円株ラボ｜日本株スイング＆市況 自動分析</h1>
+    <p>Pythonによる客観的テクニカル指標（移動平均線・MACD・RSI・出来高・ATR）を毎日自動集計。予算50,000円（単元株・楽天かぶミニ対応）の検証ログを公開しています。</p>
+    <div class="social-links">
+      <a class="social-btn" href="https://www.threads.net/@swing_5man_lab" target="_blank" rel="noopener">🧵 Threads毎日速報 (@swing_5man_lab)</a>
+      <a class="social-btn" href="https://www.youtube.com/" target="_blank" rel="noopener">▶️ YouTube Shorts（朝7時＆夕方16:30）</a>
+    </div>
+  </header>
+
+  <main>
+    
+        <section class="panel">
+          <div class="panel-head">
+            <h2>☀️ 朝7時の米国株・ドル円・ビットコイン速報</h2>
+            <span class="muted">更新: 2026-12-12 ｜ 昨晩ムード: <strong>堅調（じわり上昇）</strong></span>
+          </div>
+          <div class="mini-grid"><div class="mini-card">
+                  <div class="mini-name">S&amp;P500</div>
+                  <div class="mini-price">7,080.6<span class="unit">pt</span></div>
+                  <div class="mini-chg pos">+0.48%</div>
+                </div><div class="mini-card">
+                  <div class="mini-name">NASDAQ</div>
+                  <div class="mini-price">23,591.8<span class="unit">pt</span></div>
+                  <div class="mini-chg pos">+1.1%</div>
+                </div><div class="mini-card">
+                  <div class="mini-name">NYダウ</div>
+                  <div class="mini-price">49,137<span class="unit">ドル</span></div>
+                  <div class="mini-chg neg">-0.02%</div>
+                </div><div class="mini-card">
+                  <div class="mini-name">ドル円</div>
+                  <div class="mini-price">161.36<span class="unit">円</span></div>
+                  <div class="mini-chg pos">+0.17%</div>
+                </div><div class="mini-card">
+                  <div class="mini-name">ビットコイン</div>
+                  <div class="mini-price">46,572<span class="unit">ドル</span></div>
+                  <div class="mini-chg neg">-0.65%</div>
+                </div><div class="mini-card">
+                  <div class="mini-name">イーサリアム</div>
+                  <div class="mini-price">1,440<span class="unit">ドル</span></div>
+                  <div class="mini-chg neg">-0.54%</div>
+                </div></div>
+          <div class="tech-strip"><span class="tech-pill">Meta <strong class="pos">+5.18%</strong></span><span class="tech-pill">NVIDIA <strong class="pos">+2.08%</strong></span><span class="tech-pill">Amazon <strong class="pos">+1.16%</strong></span><span class="tech-pill">テスラ <strong class="pos">+0.54%</strong></span><span class="tech-pill">Apple <strong class="neg">-0.34%</strong></span><span class="tech-pill">Microsoft <strong class="neg">-0.11%</strong></span></div>
+        </section>
+        
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>🏆 本日の5万円・日本株スイング注目 TOP3</h2>
+        <span class="muted">データ基準日: 2026-12-10 ｜ 最終自動更新: 2026-12-12 05:33 JST</span>
+      </div>
+      <div class="summary-wrap"><img src="images/summary_latest.png" alt="本日の5万円日本株スイングTOP3" class="summary-img" /></div>
+      <div class="picks-grid"><article class="pick-card">
+              <div class="pick-head">
+                <div>
+                  <span class="rank-badge rank-1">#1</span>
+                  <h3>任天堂 <small>(7974)</small></h3>
+                  <span class="sig-pill">上昇トレンド</span>
+                </div>
+                <div class="score-big">83<span>pt</span></div>
+              </div>
+              <div class="pick-metrics">
+                <div><span>現在値</span><strong>9,042.0円</strong> <em class="pos">(+1.53%)</em></div>
+                <div><span>5万円プラン</span><strong>楽天かぶミニ（1株〜） 2株</strong>（約18,084円）</div>
+                <div><span>利確目安</span><strong class="pos">10,220.0円 (+13.0%)</strong></div>
+                <div><span>損切り目安</span><strong class="neg">8,460.0円 (-6.4%)</strong></div>
+              </div>
+              <img src="images/top1_chart.png" alt="任天堂 チャート" class="chart-img" loading="lazy" />
+              <ul class="reason-list"><li>25日移動平均線の上で推移</li><li>MACDヒストグラム改善中</li><li>RSI(57.3)が過熱感なく上向き推移</li></ul>
+            </article><article class="pick-card">
+              <div class="pick-head">
+                <div>
+                  <span class="rank-badge rank-2">#2</span>
+                  <h3>バンダイナムコ <small>(7832)</small></h3>
+                  <span class="sig-pill">上昇トレンド</span>
+                </div>
+                <div class="score-big">80<span>pt</span></div>
+              </div>
+              <div class="pick-metrics">
+                <div><span>現在値</span><strong>7,301.0円</strong> <em class="pos">(+1.46%)</em></div>
+                <div><span>5万円プラン</span><strong>楽天かぶミニ（1株〜） 3株</strong>（約21,903円）</div>
+                <div><span>利確目安</span><strong class="pos">8,220.0円 (+12.6%)</strong></div>
+                <div><span>損切り目安</span><strong class="neg">6,840.0円 (-6.3%)</strong></div>
+              </div>
+              <img src="images/top2_chart.png" alt="バンダイナムコ チャート" class="chart-img" loading="lazy" />
+              <ul class="reason-list"><li>短期上昇トレンド（株価 &gt; 5日線 &gt; 25日線）</li><li>MACDヒストグラム改善中</li><li>RSI(60.9)が過熱感なく上向き推移</li></ul>
+            </article><article class="pick-card">
+              <div class="pick-head">
+                <div>
+                  <span class="rank-badge rank-3">#3</span>
+                  <h3>セブン&amp;アイ <small>(3382)</small></h3>
+                  <span class="sig-pill">上昇トレンド</span>
+                </div>
+                <div class="score-big">80<span>pt</span></div>
+              </div>
+              <div class="pick-metrics">
+                <div><span>現在値</span><strong>2,222.5円</strong> <em class="pos">(+0.57%)</em></div>
+                <div><span>5万円プラン</span><strong>楽天かぶミニ（1株〜） 11株</strong>（約24,448円）</div>
+                <div><span>利確目安</span><strong class="pos">2,394.0円 (+7.7%)</strong></div>
+                <div><span>損切り目安</span><strong class="neg">2,137.0円 (-3.8%)</strong></div>
+              </div>
+              <img src="images/top3_chart.png" alt="セブン&amp;アイ チャート" class="chart-img" loading="lazy" />
+              <ul class="reason-list"><li>短期上昇トレンド（株価 &gt; 5日線 &gt; 25日線）</li><li>MACDヒストグラム改善中</li><li>RSI(56.0)が過熱感なく上向き推移</li></ul>
+            </article></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>🏦 5万円からの少額スイングにおすすめの証券口座（PR）</h2>
+        <span class="muted">1株投資（かぶミニ・S株）や自動損切り（逆指値）が使いやすい定番口座</span>
+      </div>
+      <div class="aff-grid"><div class="aff-card">
+              <span class="aff-badge">5万円スタート定番</span>
+              <h3>楽天証券（かぶミニ対応）</h3>
+              <p>1株から買える「かぶミニ」と、自動損切り・利確に便利な逆指値注文が使いやすく、5万円からのスイング検証と相性抜群。</p>
+              <a class="cta-btn" href="https://www.rakuten-sec.co.jp/" target="_blank" rel="noopener noreferrer sponsored">楽天証券を詳しく見る →</a>
+            </div><div class="aff-card">
+              <span class="aff-badge">分析＆米国株に強い</span>
+              <h3>moomoo証券（高機能分析アプリ）</h3>
+              <p>機関投資家レベルのチャート・出来高分析ツールが無料で使える証券アプリ。米国株24時間取引にも対応。</p>
+              <a class="cta-btn" href="https://www.moomoo.com/jp" target="_blank" rel="noopener noreferrer sponsored">moomoo証券をチェック →</a>
+            </div><div class="aff-card">
+              <span class="aff-badge">口座数No.1クラス</span>
+              <h3>SBI証券（単元未満株・NISA定番）</h3>
+              <p>S株（1株投資）や米国株・新NISAまで幅広くカバー。メイン口座・サブ口座のどちらにも定番。</p>
+              <a class="cta-btn" href="https://www.sbisec.co.jp/" target="_blank" rel="noopener noreferrer sponsored">SBI証券を詳しく見る →</a>
+            </div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>📊 全47銘柄 スイング自動スコアランキング</h2>
+        <span class="muted">銘柄名・コードでリアルタイム検索できます</span>
+      </div>
+      <div class="filter-bar">
+        <input id="q" type="text" placeholder="銘柄名・コード・業種で検索（例: 任天堂 / 7203 / 銀行）" oninput="filterTable()" />
+        <button id="btnAll" class="active" onclick="setUnitFilter(false)">すべて表示</button>
+        <button id="btnUnit" onclick="setUnitFilter(true)">5万円以内の単元株(100株)のみ</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>銘柄</th><th>スコア</th><th>シグナル</th><th>現在値</th><th>前日比</th><th>RSI</th><th>予算内目安</th><th>利確目安</th><th>損切り</th>
+            </tr>
+          </thead>
+          <tbody id="rankBody"><tr data-unit="0" data-search="7974 任天堂 ゲーム">
+              <td>1</td>
+              <td><strong>任天堂</strong> <span class="muted">(7974)</span></td>
+              <td class="score-cell">83pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>9,042.0円</td>
+              <td class="pos">+1.53%</td>
+              <td>57.3</td>
+              <td>かぶミニ2株（約18,084円）</td>
+              <td class="pos">+13.0%</td>
+              <td class="neg">-6.4%</td>
+            </tr><tr data-unit="0" data-search="7832 バンダイナムコ エンタメ">
+              <td>2</td>
+              <td><strong>バンダイナムコ</strong> <span class="muted">(7832)</span></td>
+              <td class="score-cell">80pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>7,301.0円</td>
+              <td class="pos">+1.46%</td>
+              <td>60.9</td>
+              <td>かぶミニ3株（約21,903円）</td>
+              <td class="pos">+12.6%</td>
+              <td class="neg">-6.3%</td>
+            </tr><tr data-unit="0" data-search="3382 セブン&amp;アイ 小売">
+              <td>3</td>
+              <td><strong>セブン&amp;アイ</strong> <span class="muted">(3382)</span></td>
+              <td class="score-cell">80pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>2,222.5円</td>
+              <td class="pos">+0.57%</td>
+              <td>56.0</td>
+              <td>かぶミニ11株（約24,448円）</td>
+              <td class="pos">+7.7%</td>
+              <td class="neg">-3.8%</td>
+            </tr><tr data-unit="0" data-search="7013 ihi 防衛・重工">
+              <td>4</td>
+              <td><strong>IHI</strong> <span class="muted">(7013)</span></td>
+              <td class="score-cell">78pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>2,676.0円</td>
+              <td class="pos">+2.69%</td>
+              <td>64.0</td>
+              <td>かぶミニ9株（約24,084円）</td>
+              <td class="pos">+14.0%</td>
+              <td class="neg">-7.0%</td>
+            </tr><tr data-unit="0" data-search="7012 川崎重工業 防衛・重工">
+              <td>5</td>
+              <td><strong>川崎重工業</strong> <span class="muted">(7012)</span></td>
+              <td class="score-cell">76pt</td>
+              <td><span class="sig-pill-sm">押し目反発</span></td>
+              <td>1,817.5円</td>
+              <td class="pos">+0.94%</td>
+              <td>49.9</td>
+              <td>かぶミニ13株（約23,628円）</td>
+              <td class="pos">+14.8%</td>
+              <td class="neg">-7.4%</td>
+            </tr><tr data-unit="0" data-search="6902 デンソー 自動車部品">
+              <td>6</td>
+              <td><strong>デンソー</strong> <span class="muted">(6902)</span></td>
+              <td class="score-cell">76pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>1,974.5円</td>
+              <td class="pos">+0.66%</td>
+              <td>58.6</td>
+              <td>かぶミニ12株（約23,694円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="0" data-search="7011 三菱重工業 防衛・重工">
+              <td>7</td>
+              <td><strong>三菱重工業</strong> <span class="muted">(7011)</span></td>
+              <td class="score-cell">76pt</td>
+              <td><span class="sig-pill-sm">押し目反発</span></td>
+              <td>3,071.0円</td>
+              <td class="pos">+1.32%</td>
+              <td>51.1</td>
+              <td>かぶミニ8株（約24,568円）</td>
+              <td class="pos">+13.5%</td>
+              <td class="neg">-6.7%</td>
+            </tr><tr data-unit="1" data-search="8410 セブン銀行 銀行">
+              <td>8</td>
+              <td><strong>セブン銀行</strong> <span class="muted">(8410)</span></td>
+              <td class="score-cell">73pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>350.4円</td>
+              <td class="pos">+2.25%</td>
+              <td>54.8</td>
+              <td>単元100株（約35,040円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="0" data-search="6098 リクルートhd サービス">
+              <td>9</td>
+              <td><strong>リクルートHD</strong> <span class="muted">(6098)</span></td>
+              <td class="score-cell">73pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>17,715.0円</td>
+              <td class="pos">+0.17%</td>
+              <td>52.4</td>
+              <td>かぶミニ1株（約17,715円）</td>
+              <td class="pos">+12.5%</td>
+              <td class="neg">-6.2%</td>
+            </tr><tr data-unit="0" data-search="2432 dena it・ゲーム">
+              <td>10</td>
+              <td><strong>DeNA</strong> <span class="muted">(2432)</span></td>
+              <td class="score-cell">70pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>2,751.5円</td>
+              <td class="neg">-0.16%</td>
+              <td>66.8</td>
+              <td>かぶミニ9株（約24,764円）</td>
+              <td class="pos">+7.2%</td>
+              <td class="neg">-3.6%</td>
+            </tr><tr data-unit="0" data-search="9984 ソフトバンクg 投資・ai">
+              <td>11</td>
+              <td><strong>ソフトバンクG</strong> <span class="muted">(9984)</span></td>
+              <td class="score-cell">69pt</td>
+              <td><span class="sig-pill-sm">押し目反発</span></td>
+              <td>3,458.0円</td>
+              <td class="pos">+4.79%</td>
+              <td>48.0</td>
+              <td>かぶミニ7株（約24,206円）</td>
+              <td class="pos">+15.0%</td>
+              <td class="neg">-7.5%</td>
+            </tr><tr data-unit="0" data-search="4689 lineヤフー it・サービス">
+              <td>12</td>
+              <td><strong>LINEヤフー</strong> <span class="muted">(4689)</span></td>
+              <td class="score-cell">69pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>523.8円</td>
+              <td class="pos">+1.43%</td>
+              <td>52.4</td>
+              <td>かぶミニ47株（約24,619円）</td>
+              <td class="pos">+8.8%</td>
+              <td class="neg">-4.4%</td>
+            </tr><tr data-unit="0" data-search="4755 楽天グループ it・サービス">
+              <td>13</td>
+              <td><strong>楽天グループ</strong> <span class="muted">(4755)</span></td>
+              <td class="score-cell">69pt</td>
+              <td><span class="sig-pill-sm">押し目反発</span></td>
+              <td>550.5円</td>
+              <td class="pos">+1.64%</td>
+              <td>43.3</td>
+              <td>かぶミニ45株（約24,772円）</td>
+              <td class="pos">+13.6%</td>
+              <td class="neg">-6.8%</td>
+            </tr><tr data-unit="0" data-search="4385 メルカリ it・サービス">
+              <td>14</td>
+              <td><strong>メルカリ</strong> <span class="muted">(4385)</span></td>
+              <td class="score-cell">69pt</td>
+              <td><span class="sig-pill-sm">上昇トレンド</span></td>
+              <td>3,559.0円</td>
+              <td class="pos">+3.76%</td>
+              <td>53.5</td>
+              <td>かぶミニ7株（約24,913円）</td>
+              <td class="pos">+13.2%</td>
+              <td class="neg">-6.7%</td>
+            </tr><tr data-unit="0" data-search="8001 伊藤忠商事 商社">
+              <td>15</td>
+              <td><strong>伊藤忠商事</strong> <span class="muted">(8001)</span></td>
+              <td class="score-cell">66pt</td>
+              <td><span class="sig-pill-sm">押し目反発</span></td>
+              <td>2,312.0円</td>
+              <td class="pos">+1.09%</td>
+              <td>50.1</td>
+              <td>かぶミニ10株（約23,120円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="0" data-search="8604 野村hd 証券">
+              <td>16</td>
+              <td><strong>野村HD</strong> <span class="muted">(8604)</span></td>
+              <td class="score-cell">62pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>1,400.5円</td>
+              <td class="pos">+1.08%</td>
+              <td>42.4</td>
+              <td>かぶミニ17株（約23,808円）</td>
+              <td class="pos">+9.0%</td>
+              <td class="neg">-4.5%</td>
+            </tr><tr data-unit="0" data-search="8031 三井物産 商社">
+              <td>17</td>
+              <td><strong>三井物産</strong> <span class="muted">(8031)</span></td>
+              <td class="score-cell">62pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>4,665.0円</td>
+              <td class="pos">+0.34%</td>
+              <td>44.1</td>
+              <td>かぶミニ5株（約23,325円）</td>
+              <td class="pos">+7.4%</td>
+              <td class="neg">-3.8%</td>
+            </tr><tr data-unit="0" data-search="1605 inpex 資源・エネルギー">
+              <td>18</td>
+              <td><strong>INPEX</strong> <span class="muted">(1605)</span></td>
+              <td class="score-cell">62pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>3,440.0円</td>
+              <td class="pos">+0.97%</td>
+              <td>45.3</td>
+              <td>かぶミニ7株（約24,080円）</td>
+              <td class="pos">+7.1%</td>
+              <td class="neg">-3.6%</td>
+            </tr><tr data-unit="1" data-search="6740 ジャパンディスプレイ 電子部品">
+              <td>19</td>
+              <td><strong>ジャパンディスプレイ</strong> <span class="muted">(6740)</span></td>
+              <td class="score-cell">62pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>27.0円</td>
+              <td class="pos">+0.0%</td>
+              <td>42.7</td>
+              <td>単元100株（約2,700円）</td>
+              <td class="pos">+15.2%</td>
+              <td class="neg">-7.4%</td>
+            </tr><tr data-unit="0" data-search="6501 日立製作所 電機">
+              <td>20</td>
+              <td><strong>日立製作所</strong> <span class="muted">(6501)</span></td>
+              <td class="score-cell">61pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>5,593.0円</td>
+              <td class="pos">+0.56%</td>
+              <td>59.4</td>
+              <td>かぶミニ4株（約22,372円）</td>
+              <td class="pos">+10.7%</td>
+              <td class="neg">-5.4%</td>
+            </tr><tr data-unit="0" data-search="8058 三菱商事 商社">
+              <td>21</td>
+              <td><strong>三菱商事</strong> <span class="muted">(8058)</span></td>
+              <td class="score-cell">61pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>5,282.0円</td>
+              <td class="pos">+0.61%</td>
+              <td>55.6</td>
+              <td>かぶミニ4株（約21,128円）</td>
+              <td class="pos">+7.9%</td>
+              <td class="neg">-4.0%</td>
+            </tr><tr data-unit="0" data-search="6702 富士通 電機・it">
+              <td>22</td>
+              <td><strong>富士通</strong> <span class="muted">(6702)</span></td>
+              <td class="score-cell">58pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>4,046.0円</td>
+              <td class="pos">+0.22%</td>
+              <td>65.4</td>
+              <td>かぶミニ6株（約24,276円）</td>
+              <td class="pos">+8.9%</td>
+              <td class="neg">-4.5%</td>
+            </tr><tr data-unit="1" data-search="9432 ntt 通信">
+              <td>23</td>
+              <td><strong>NTT</strong> <span class="muted">(9432)</span></td>
+              <td class="score-cell">58pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>174.9円</td>
+              <td class="neg">-0.46%</td>
+              <td>61.0</td>
+              <td>単元100株（約17,490円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="1" data-search="9434 ソフトバンク 通信">
+              <td>24</td>
+              <td><strong>ソフトバンク</strong> <span class="muted">(9434)</span></td>
+              <td class="score-cell">58pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>241.7円</td>
+              <td class="neg">-0.98%</td>
+              <td>54.2</td>
+              <td>単元100株（約24,170円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="0" data-search="6981 村田製作所 電子部品">
+              <td>25</td>
+              <td><strong>村田製作所</strong> <span class="muted">(6981)</span></td>
+              <td class="score-cell">57pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>5,449.0円</td>
+              <td class="pos">+1.06%</td>
+              <td>47.8</td>
+              <td>かぶミニ4株（約21,796円）</td>
+              <td class="pos">+15.1%</td>
+              <td class="neg">-7.5%</td>
+            </tr><tr data-unit="0" data-search="6701 nec 電機・it">
+              <td>26</td>
+              <td><strong>NEC</strong> <span class="muted">(6701)</span></td>
+              <td class="score-cell">56pt</td>
+              <td><span class="sig-pill-sm">過熱警戒</span></td>
+              <td>5,554.0円</td>
+              <td class="pos">+0.07%</td>
+              <td>74.4</td>
+              <td>かぶミニ4株（約22,216円）</td>
+              <td class="pos">+10.2%</td>
+              <td class="neg">-5.1%</td>
+            </tr><tr data-unit="1" data-search="7201 日産自動車 自動車">
+              <td>27</td>
+              <td><strong>日産自動車</strong> <span class="muted">(7201)</span></td>
+              <td class="score-cell">55pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>238.0円</td>
+              <td class="pos">+0.04%</td>
+              <td>37.6</td>
+              <td>単元100株（約23,800円）</td>
+              <td class="pos">+14.9%</td>
+              <td class="neg">-7.4%</td>
+            </tr><tr data-unit="0" data-search="8766 東京海上hd 保険">
+              <td>28</td>
+              <td><strong>東京海上HD</strong> <span class="muted">(8766)</span></td>
+              <td class="score-cell">54pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>591.1円</td>
+              <td class="pos">+0.31%</td>
+              <td>52.1</td>
+              <td>かぶミニ42株（約24,826円）</td>
+              <td class="pos">+9.5%</td>
+              <td class="neg">-4.8%</td>
+            </tr><tr data-unit="0" data-search="7203 トヨタ自動車 自動車">
+              <td>29</td>
+              <td><strong>トヨタ自動車</strong> <span class="muted">(7203)</span></td>
+              <td class="score-cell">54pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>3,373.0円</td>
+              <td class="pos">+0.15%</td>
+              <td>52.1</td>
+              <td>かぶミニ7株（約23,611円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="0" data-search="9433 kddi 通信">
+              <td>30</td>
+              <td><strong>KDDI</strong> <span class="muted">(9433)</span></td>
+              <td class="score-cell">52pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>2,825.0円</td>
+              <td class="neg">-0.65%</td>
+              <td>48.3</td>
+              <td>かぶミニ8株（約22,600円）</td>
+              <td class="pos">+7.3%</td>
+              <td class="neg">-3.6%</td>
+            </tr><tr data-unit="0" data-search="7267 ホンダ 自動車">
+              <td>31</td>
+              <td><strong>ホンダ</strong> <span class="muted">(7267)</span></td>
+              <td class="score-cell">51pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>1,824.5円</td>
+              <td class="neg">-1.0%</td>
+              <td>52.5</td>
+              <td>かぶミニ13株（約23,718円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="1" data-search="7211 三菱自動車 自動車">
+              <td>32</td>
+              <td><strong>三菱自動車</strong> <span class="muted">(7211)</span></td>
+              <td class="score-cell">51pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>277.2円</td>
+              <td class="neg">-0.25%</td>
+              <td>30.8</td>
+              <td>単元100株（約27,720円）</td>
+              <td class="pos">+9.9%</td>
+              <td class="neg">-5.0%</td>
+            </tr><tr data-unit="0" data-search="4502 武田薬品 医薬品">
+              <td>33</td>
+              <td><strong>武田薬品</strong> <span class="muted">(4502)</span></td>
+              <td class="score-cell">51pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>7,207.0円</td>
+              <td class="neg">-0.24%</td>
+              <td>58.9</td>
+              <td>かぶミニ3株（約21,621円）</td>
+              <td class="pos">+9.1%</td>
+              <td class="neg">-4.5%</td>
+            </tr><tr data-unit="0" data-search="8306 三菱ufj 銀行">
+              <td>34</td>
+              <td><strong>三菱UFJ</strong> <span class="muted">(8306)</span></td>
+              <td class="score-cell">50pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>3,184.0円</td>
+              <td class="pos">+0.54%</td>
+              <td>43.5</td>
+              <td>かぶミニ7株（約22,288円）</td>
+              <td class="pos">+9.9%</td>
+              <td class="neg">-5.0%</td>
+            </tr><tr data-unit="0" data-search="6857 アドバンテスト 半導体">
+              <td>35</td>
+              <td><strong>アドバンテスト</strong> <span class="muted">(6857)</span></td>
+              <td class="score-cell">50pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>27,015.0円</td>
+              <td class="pos">+0.95%</td>
+              <td>44.9</td>
+              <td>かぶミニ1株（約27,015円）</td>
+              <td class="pos">+14.9%</td>
+              <td class="neg">-7.5%</td>
+            </tr><tr data-unit="0" data-search="8316 三井住友fg 銀行">
+              <td>36</td>
+              <td><strong>三井住友FG</strong> <span class="muted">(8316)</span></td>
+              <td class="score-cell">50pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>3,055.0円</td>
+              <td class="pos">+0.46%</td>
+              <td>44.8</td>
+              <td>かぶミニ8株（約24,440円）</td>
+              <td class="pos">+9.2%</td>
+              <td class="neg">-4.6%</td>
+            </tr><tr data-unit="0" data-search="8411 みずほfg 銀行">
+              <td>37</td>
+              <td><strong>みずほFG</strong> <span class="muted">(8411)</span></td>
+              <td class="score-cell">50pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>7,721.0円</td>
+              <td class="pos">+0.8%</td>
+              <td>47.4</td>
+              <td>かぶミニ3株（約23,163円）</td>
+              <td class="pos">+12.6%</td>
+              <td class="neg">-6.4%</td>
+            </tr><tr data-unit="0" data-search="9101 日本郵船 海運">
+              <td>38</td>
+              <td><strong>日本郵船</strong> <span class="muted">(9101)</span></td>
+              <td class="score-cell">47pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>6,862.0円</td>
+              <td class="neg">-1.29%</td>
+              <td>48.3</td>
+              <td>かぶミニ3株（約20,586円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="0" data-search="9104 商船三井 海運">
+              <td>39</td>
+              <td><strong>商船三井</strong> <span class="muted">(9104)</span></td>
+              <td class="score-cell">47pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>6,851.0円</td>
+              <td class="neg">-0.7%</td>
+              <td>49.6</td>
+              <td>かぶミニ3株（約20,553円）</td>
+              <td class="pos">+7.0%</td>
+              <td class="neg">-3.5%</td>
+            </tr><tr data-unit="0" data-search="2914 jt 食品・高配当">
+              <td>40</td>
+              <td><strong>JT</strong> <span class="muted">(2914)</span></td>
+              <td class="score-cell">47pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>6,090.0円</td>
+              <td class="neg">-0.6%</td>
+              <td>48.3</td>
+              <td>かぶミニ4株（約24,360円）</td>
+              <td class="pos">+10.2%</td>
+              <td class="neg">-5.1%</td>
+            </tr><tr data-unit="0" data-search="6758 ソニーg 電機・エンタメ">
+              <td>41</td>
+              <td><strong>ソニーG</strong> <span class="muted">(6758)</span></td>
+              <td class="score-cell">44pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>4,118.0円</td>
+              <td class="neg">-1.95%</td>
+              <td>42.9</td>
+              <td>かぶミニ6株（約24,708円）</td>
+              <td class="pos">+9.0%</td>
+              <td class="neg">-4.6%</td>
+            </tr><tr data-unit="0" data-search="5803 フジクラ 電線・aiインフラ">
+              <td>42</td>
+              <td><strong>フジクラ</strong> <span class="muted">(5803)</span></td>
+              <td class="score-cell">43pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>2,390.0円</td>
+              <td class="pos">+0.17%</td>
+              <td>37.2</td>
+              <td>かぶミニ10株（約23,900円）</td>
+              <td class="pos">+15.0%</td>
+              <td class="neg">-7.5%</td>
+            </tr><tr data-unit="0" data-search="4751 サイバーエージェント it・サービス">
+              <td>43</td>
+              <td><strong>サイバーエージェント</strong> <span class="muted">(4751)</span></td>
+              <td class="score-cell">40pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>1,290.5円</td>
+              <td class="neg">-0.85%</td>
+              <td>43.5</td>
+              <td>かぶミニ19株（約24,520円）</td>
+              <td class="pos">+8.8%</td>
+              <td class="neg">-4.4%</td>
+            </tr><tr data-unit="1" data-search="9501 東京電力hd 電力">
+              <td>44</td>
+              <td><strong>東京電力HD</strong> <span class="muted">(9501)</span></td>
+              <td class="score-cell">40pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>411.8円</td>
+              <td class="neg">-1.18%</td>
+              <td>37.5</td>
+              <td>単元100株（約41,180円）</td>
+              <td class="pos">+12.7%</td>
+              <td class="neg">-6.4%</td>
+            </tr><tr data-unit="0" data-search="5020 eneos エネルギー">
+              <td>45</td>
+              <td><strong>ENEOS</strong> <span class="muted">(5020)</span></td>
+              <td class="score-cell">40pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>1,206.5円</td>
+              <td class="neg">-0.66%</td>
+              <td>42.5</td>
+              <td>かぶミニ20株（約24,130円）</td>
+              <td class="pos">+8.7%</td>
+              <td class="neg">-4.4%</td>
+            </tr><tr data-unit="0" data-search="8591 オリックス 金融">
+              <td>46</td>
+              <td><strong>オリックス</strong> <span class="muted">(8591)</span></td>
+              <td class="score-cell">40pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>5,350.0円</td>
+              <td class="neg">-0.22%</td>
+              <td>42.5</td>
+              <td>かぶミニ4株（約21,400円）</td>
+              <td class="pos">+7.9%</td>
+              <td class="neg">-3.9%</td>
+            </tr><tr data-unit="0" data-search="8035 東京エレクトロン 半導体">
+              <td>47</td>
+              <td><strong>東京エレクトロン</strong> <span class="muted">(8035)</span></td>
+              <td class="score-cell">32pt</td>
+              <td><span class="sig-pill-sm">様子見</span></td>
+              <td>8,025.0円</td>
+              <td class="neg">-0.66%</td>
+              <td>41.7</td>
+              <td>かぶミニ3株（約24,075円）</td>
+              <td class="pos">+15.0%</td>
+              <td class="neg">-7.5%</td>
+            </tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>📚 スイングトレード・投資自動化の学習におすすめ（PR）</h2>
+      </div>
+      <div class="aff-grid"><div class="aff-card">
+              <h3>📚 株価チャートの教科書・スイング入門書</h3>
+              <p>移動平均線・MACD・RSI・出来高の基本と損切りルールを最初に押さえておくと、自動スキャン結果の判断精度が上がります。</p>
+              <a class="cta-btn cta-sub" href="https://www.amazon.co.jp/s?k=%E6%97%A5%E6%9C%AC%E6%A0%AA+%E3%82%B9%E3%82%A4%E3%83%B3%E3%82%B0%E3%83%88%E3%83%AC%E3%83%BC%E3%83%89+%E5%85%A5%E9%96%80" target="_blank" rel="noopener noreferrer sponsored">Amazonで探す →</a>
+            </div><div class="aff-card">
+              <h3>📚 Python × 株式投資データ分析の本</h3>
+              <p>当サイトのような自動スクリーニング・バックテストの仕組みを自分で組んでみたい方向けの入門書一覧。</p>
+              <a class="cta-btn cta-sub" href="https://books.rakuten.co.jp/search?sitem=Python+%E6%A0%AA%E5%BC%8F%E6%8A%95%E8%B3%87" target="_blank" rel="noopener noreferrer sponsored">楽天ブックスで探す →</a>
+            </div></div>
+    </section>
+  </main>
+
+  <footer>
+    <p><strong>免責事項</strong>：当サイトはPythonプログラムによる客観的なテクニカル指標の自動集計・検証ログを公開するものであり、特定銘柄の売買を推奨・助言するものではありません。株式・暗号資産等の投資判断および最終決定はご自身の責任にてお願いいたします。</p>
+    <p>© 2026 5万円株ラボ — Automated by Python &amp; GitHub Actions</p>
+  </footer>
+
+  <script>
+    let onlyUnit = false;
+    function setUnitFilter(flag) {
+      onlyUnit = flag;
+      document.getElementById("btnAll").classList.toggle("active", !flag);
+      document.getElementById("btnUnit").classList.toggle("active", flag);
+      filterTable();
+    }
+    function filterTable() {
+      const q = (document.getElementById("q").value || "").trim().toLowerCase();
+      document.querySelectorAll("#rankBody tr").forEach(tr => {
+        const matchQ = !q || (tr.dataset.search || "").includes(q);
+        const matchU = !onlyUnit || tr.dataset.unit === "1";
+        tr.style.display = (matchQ && matchU) ? "" : "none";
+      });
+    }
+  </script>
+</body>
+</html>

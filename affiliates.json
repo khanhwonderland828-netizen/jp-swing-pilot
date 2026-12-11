@@ -1,0 +1,43 @@
+{
+  "site_title": "5万円株ラボ｜日本株スイング＆米国市況 自動分析サイト",
+  "threads_url": "https://www.threads.net/@swing_5man_lab",
+  "youtube_url": "https://www.youtube.com/",
+  "adsense_client_id": "",
+  "brokers": [
+    {
+      "name": "楽天証券（かぶミニ対応）",
+      "badge": "5万円スタート定番",
+      "desc": "1株から買える「かぶミニ」と、自動損切り・利確に便利な逆指値注文が使いやすく、5万円からのスイング検証と相性抜群。",
+      "cta": "楽天証券を詳しく見る",
+      "url": "https://www.rakuten-sec.co.jp/"
+    },
+    {
+      "name": "moomoo証券（高機能分析アプリ）",
+      "badge": "分析＆米国株に強い",
+      "desc": "機関投資家レベルのチャート・出来高分析ツールが無料で使える証券アプリ。米国株24時間取引にも対応。",
+      "cta": "moomoo証券をチェック",
+      "url": "https://www.moomoo.com/jp"
+    },
+    {
+      "name": "SBI証券（単元未満株・NISA定番）",
+      "badge": "口座数No.1クラス",
+      "desc": "S株（1株投資）や米国株・新NISAまで幅広くカバー。メイン口座・サブ口座のどちらにも定番。",
+      "cta": "SBI証券を詳しく見る",
+      "url": "https://www.sbisec.co.jp/"
+    }
+  ],
+  "books": [
+    {
+      "name": "株価チャートの教科書・スイング入門書",
+      "desc": "移動平均線・MACD・RSI・出来高の基本と損切りルールを最初に押さえておくと、自動スキャン結果の判断精度が上がります。",
+      "cta": "Amazonで探す",
+      "url": "https://www.amazon.co.jp/s?k=%E6%97%A5%E6%9C%AC%E6%A0%AA+%E3%82%B9%E3%82%A4%E3%83%B3%E3%82%B0%E3%83%88%E3%83%AC%E3%83%BC%E3%83%89+%E5%85%A5%E9%96%80"
+    },
+    {
+      "name": "Python × 株式投資データ分析の本",
+      "desc": "当サイトのような自動スクリーニング・バックテストの仕組みを自分で組んでみたい方向けの入門書一覧。",
+      "cta": "楽天ブックスで探す",
+      "url": "https://books.rakuten.co.jp/search?sitem=Python+%E6%A0%AA%E5%BC%8F%E6%8A%95%E8%B3%87"
+    }
+  ]
+}

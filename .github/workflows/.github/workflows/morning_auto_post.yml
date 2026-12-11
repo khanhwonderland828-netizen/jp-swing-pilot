@@ -1,0 +1,61 @@
+name: JP Swing Pilot Morning Auto Post (US/FX/BTC)
+
+on:
+  schedule:
+    # 米国市場クローズ直後：火〜土の朝 7:00 日本時間（UTC 22:00 月〜金）
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '同じ米国市場日でも強制投稿する (true/false)'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  morning-market-post:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Tokyo
+      THREADS_USER_ID: ${{ secrets.THREADS_USER_ID }}
+      THREADS_ACCESS_TOKEN: ${{ secrets.THREADS_ACCESS_TOKEN }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      YOUTUBE_PRIVACY_STATUS: ${{ secrets.YOUTUBE_PRIVACY_STATUS }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Japanese fonts for Shorts video
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run morning US/FX/BTC scan, Shorts video & post
+        run: |
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            python morning_market.py --auto-post --force
+          else
+            python morning_market.py --auto-post
+          fi
+
+      - name: Save morning state & updated public website
+        run: |
+          git config user.name "JP Swing Pilot Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/morning_state.json data/morning_log.txt data/latest_morning.json docs/ || true
+          git diff --staged --quiet || git commit -m "chore: update morning market & public site"
+          git push || true
